@@ -34,3 +34,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libpcap-dev clang-tidy
       - run: cmake -S . -B build -DSIPRTP_BUILD_TESTS=OFF
       - run: clang-tidy -p build src/*.cpp --warnings-as-errors='bugprone-*'
+
+  asan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DSIPRTP_SANITIZE=ON
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure

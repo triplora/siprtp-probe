@@ -42,7 +42,8 @@ if(SIPRTP_BUILD_TESTS)
     add_executable(unit_tests
         tests/test_sip_parser.cpp
         tests/test_rtp_analyzer.cpp
-        tests/test_live_capture.cpp)
+        tests/test_live_capture.cpp
+        tests/test_spsc_ring.cpp)
     target_link_libraries(unit_tests PRIVATE siprtp_core Catch2::Catch2WithMain)
     add_test(NAME unit COMMAND unit_tests)
 
