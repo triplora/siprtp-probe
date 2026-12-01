@@ -165,3 +165,29 @@ SIPRTP_BIN=build/siprtp-probe pytest tools/test_mixed_codec_golden.py -q
 
 **Roadmap note:** a static payload-type codec table (fallback when SDP is
 absent) is planned for Phase 2.5, alongside PostgreSQL CDR persistence.
+
+### Phase 2.5: PostgreSQL CDR persistence + static codec fallback
+
+- **Async CDR Writer**: `CdrWriter` uses an internal SPSCRing for thread-safe
+  handoff from the capture path. Batch inserts via prepared statements with
+  idempotent upserts (`ON CONFLICT DO UPDATE`).
+- **Graceful degradation**: If PostgreSQL is unreachable, the writer logs to
+  stderr and drops records (counted via `db_errors()`), never blocking the
+  capture hot path.
+- **Static codec table**: `codec_table.hpp` provides RFC 3551 + common dynamic
+  payload type mappings as a fallback when SDP is absent.
+- **Schema**: `calls` (PK: call_id) and `rtp_streams` (PK: ssrc, call_id) with
+  cascading deletes and indexes on `created_at`.
+
+~~~bash
+# Start test DB
+docker compose -f docker/docker-compose.test.yml up -d
+PGPASSWORD=siprtp psql -h localhost -p 15432 -U siprtp -d siprtp -f sql/cdr_schema.sql
+
+# Run with CDR enabled
+./build/siprtp-probe --pcap sample.pcap \
+  --cdr-db-url "host=localhost port=15432 user=siprtp password=siprtp dbname=siprtp"
+
+# Query results
+PGPASSWORD=siprtp psql -h localhost -p 15432 -U siprtp -d siprtp -c "SELECT * FROM calls;"
+~~~

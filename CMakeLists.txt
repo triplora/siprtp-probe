@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(siprtp_probe VERSION 0.4.0 LANGUAGES CXX)
+project(siprtp_probe VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SIPRTP_SANITIZE "Enable ASan + UBSan" OFF)
 option(SIPRTP_BUILD_TESTS "Build unit tests" ON)
+option(SIPRTP_WITH_CDR "Build with PostgreSQL CDR writer" ON)
 
 add_library(siprtp_core
     src/sip_parser.cpp
@@ -15,6 +16,7 @@ add_library(siprtp_core
     src/rtp_analyzer.cpp
     src/call_tracker.cpp
     src/call_registry.cpp
+    src/codec_table.cpp
     src/metrics_server.cpp
     src/live_capture.cpp
     src/packet_decode.cpp
@@ -22,6 +24,14 @@ add_library(siprtp_core
 )
 target_include_directories(siprtp_core PUBLIC include)
 target_compile_options(siprtp_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+
+if(SIPRTP_WITH_CDR)
+    find_package(PostgreSQL REQUIRED)
+    target_sources(siprtp_core PRIVATE src/cdr_writer.cpp)
+    target_include_directories(siprtp_core PUBLIC ${PostgreSQL_INCLUDE_DIRS})
+    target_link_libraries(siprtp_core PUBLIC ${PostgreSQL_LIBRARIES})
+    target_compile_definitions(siprtp_core PUBLIC SIPRTP_WITH_CDR=1)
+endif()
 
 if(SIPRTP_SANITIZE)
     target_compile_options(siprtp_core PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -g)
@@ -50,7 +60,8 @@ if(SIPRTP_BUILD_TESTS)
         tests/test_live_capture.cpp
         tests/test_spsc_ring.cpp
         tests/test_worker_pool.cpp
-        tests/test_sdp_parser.cpp)
+        tests/test_sdp_parser.cpp
+        tests/test_codec_table.cpp)
     target_link_libraries(unit_tests PRIVATE siprtp_core Catch2::Catch2WithMain)
     add_test(NAME unit COMMAND unit_tests)
 
