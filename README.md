@@ -144,3 +144,24 @@ python3 tools/gen_sdp_pcap.py sdp_sample.pcap
 # Run SDP golden test
 SIPRTP_BIN=build/siprtp-probe pytest tools/test_sdp_golden.py -q
 
+
+### Phase 2.4: Adaptive jitter buffer + per-codec clock rates
+
+- **AdaptiveJitter**: smoothing factor adapts to jitter variance (stable
+  network -> faster adaptation; unstable -> conservative). Replaces the
+  fixed 1/16 of RFC 3550 A.8 with a variance-driven alpha.
+- **Per-stream clock rates**: jitter is computed with each stream's real
+  clock (G.711 8 kHz vs Opus 48 kHz), sourced from SDP via CallRegistry.
+- **Mixed-codec validation**: `tools/test_mixed_codec_golden.py` runs two
+  concurrent streams with identical physical jitter and asserts both
+  report sane ms values - a wrong clock rate inflates jitter ~6x and
+  fails the test.
+
+~~~bash
+python3 tools/gen_mixed_codec_pcap.py mixed_codec.pcap
+./build/siprtp-probe --pcap mixed_codec.pcap
+SIPRTP_BIN=build/siprtp-probe pytest tools/test_mixed_codec_golden.py -q
+~~~
+
+**Roadmap note:** a static payload-type codec table (fallback when SDP is
+absent) is planned for Phase 2.5, alongside PostgreSQL CDR persistence.
