@@ -1,0 +1,86 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "title": "📞 Call Volume",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) FROM calls",
+        "format": "table"
+      }],
+      "fieldConfig": {
+        "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }] } }
+      }
+    },
+    {
+      "title": "✅ Answer Rate",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "targets": [{
+        "rawSql": "SELECT (SUM(CASE WHEN answered THEN 1 ELSE 0 END)::float / NULLIF(COUNT(*),0)) * 100 AS pct FROM calls",
+        "format": "table"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": { "steps": [
+            { "color": "red", "value": null },
+            { "color": "yellow", "value": 70 },
+            { "color": "green", "value": 90 }
+          ]}
+        }
+      }
+    },
+    {
+      "title": "⏱️ Setup Latency P50 / P95 / P99",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "targets": [{
+        "rawSql": "SELECT PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY setup_ms) AS p50, PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY setup_ms) AS p95, PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY setup_ms) AS p99 FROM calls WHERE answered",
+        "format": "table"
+      }],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "title": "📊 RTP Quality by SSRC",
+      "type": "table",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 6 },
+      "targets": [{
+        "rawSql": "SELECT ssrc, call_id, received, lost, duplicates, ROUND(jitter_ms::numeric, 3) AS jitter_ms, clock_hz, codec FROM rtp_streams ORDER BY created_at DESC LIMIT 50",
+        "format": "table"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "align": "auto", "displayMode": "auto" }
+        }
+      }
+    },
+    {
+      "title": "📈 Call Setup Timeline",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "targets": [{
+        "rawSql": "SELECT created_at AS time, setup_ms FROM calls WHERE answered ORDER BY created_at",
+        "format": "time_series"
+      }],
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 10 } } }
+    }
+  ],
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["siprtp-probe"],
+  "templating": { "list": [] },
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": {},
+  "timezone": "",
+  "title": "siprtp-probe Overview",
+  "uid": "siprtp-overview",
+  "version": 1
+}

@@ -68,3 +68,19 @@ if(SIPRTP_BUILD_TESTS)
     add_executable(live_capture_smoke src/live_capture_smoke.cpp)
     target_link_libraries(live_capture_smoke PRIVATE siprtp_core)
 endif()
+
+# TUI binary (optional, requires FTXUI)
+option(SIPRTP_BUILD_TUI "Build terminal UI" OFF)
+if(SIPRTP_BUILD_TUI)
+    include(FetchContent)
+    FetchContent_Declare(ftxui
+        GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
+        GIT_TAG v5.0.0)
+    FetchContent_MakeAvailable(ftxui)
+    add_executable(siprtp-tui src/tui/main.cpp)
+    target_link_libraries(siprtp-tui PRIVATE
+        siprtp_core
+        ftxui::screen ftxui::dom ftxui::component
+        ${PostgreSQL_LIBRARIES})
+    target_include_directories(siprtp-tui PRIVATE ${PostgreSQL_INCLUDE_DIRS})
+endif()
