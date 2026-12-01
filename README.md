@@ -13,18 +13,18 @@ metrics via a non-blocking epoll HTTP endpoint.
 
 ## Architecture
 
-```
+~~~
 pcap file --> Eth/IP/UDP decode --> port 5060? --> SIP parser (string_view, zero-copy)
                                         |               \-> CallTracker (setup latency)
                                         \-> RTP v2? --> RtpAnalyzer (seq/jitter/loss)
                                                           |
                               epoll metrics server <------+ (shared_mutex)
                                    :9101/metrics
-```
+~~~
 
 ## Quickstart
 
-```bash
+~~~bash
 sudo apt install libpcap-dev cmake g++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
@@ -36,7 +36,7 @@ python tools/gen_pcap.py sample.pcap
 ./build/siprtp-probe --pcap sample.pcap --serve &  # metrics mode
 curl -s localhost:9101/metrics
 SIPRTP_BIN=build/siprtp-probe pytest tools/test_golden.py -q
-```
+~~~
 
 ## Design notes
 
