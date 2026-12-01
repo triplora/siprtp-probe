@@ -81,7 +81,7 @@ std::vector<CallRow> fetch_calls(PGconn* conn, int limit = 50) {
     for (int i = 0; i < PQntuples(r); ++i) {
         CallRow row;
         row.call_id = PQgetvalue(r, i, 0);
-        row.setup_ms = std::stod(std::string(PQgetvalue(r, i, 1)) + "0");
+        std::string v = PQgetvalue(r, i, 1); row.setup_ms = v.empty() ? 0.0 : std::stod(v);
         row.answered = std::string(PQgetvalue(r, i, 2)) == "t";
         row.created_at = PQgetvalue(r, i, 3);
         out.push_back(std::move(row));
@@ -136,11 +136,14 @@ int main(int argc, char** argv) {
             });
         }
         auto table = Table(data);
-        if (selected >= 0 && selected < (int)calls.size() + 1) {
-            table.SelectRow(selected).Decorate(bold);
-        }
-        table.SelectRow(0).Decorate(bold);
+        // Unified grid: one Border(LIGHT) for the whole table
         table.SelectAll().Border(LIGHT);
+        // Header row bold
+        table.SelectRow(0).Decorate(bold);
+        // Selected row highlighted (skip header row 0)
+        if (selected > 0 && selected <= (int)calls.size()) {
+            table.SelectRow(selected).Decorate(inverted);
+        }
         return table.Render();
     };
 
