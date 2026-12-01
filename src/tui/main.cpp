@@ -136,11 +136,10 @@ int main(int argc, char** argv) {
             });
         }
         auto table = Table(data);
-        // Unified grid: one Border(LIGHT) for the whole table
-        table.SelectAll().Border(LIGHT);
-        // Header row bold
+        // Per-cell border => full grid. Decorate() is CUMULATIVE per cell,
+        // so bold/inverted wrap the existing border (no operator| needed).
+        table.SelectAll().Decorate(border);
         table.SelectRow(0).Decorate(bold);
-        // Selected row highlighted (skip header row 0)
         if (selected > 0 && selected <= (int)calls.size()) {
             table.SelectRow(selected).Decorate(inverted);
         }
