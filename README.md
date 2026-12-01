@@ -121,3 +121,26 @@ sudo ./build/siprtp-probe --interface eth0 --workers 8 --pin
 # Benchmark:
 tools/benchmark_workers.sh sample.pcap
 
+
+### Phase 2.3: SDP Parsing & L3 Flow Hashing
+
+**Architectural Insight: L3 vs L4 Hashing**
+In Phase 2.2, we used L4 hashing (IP + Port) for flow distribution. However, SIP signaling (port 5060) and RTP media (dynamic ports) have different hashes, causing them to land on different workers. This broke the partitioned state model, as the `CallTracker` (SIP) and `RtpAnalyzer` (RTP) were isolated.
+**Solution:** We switched the dispatcher to **L3 hashing (IP addresses only)**. This ensures that all packets belonging to the same call (signaling + media) stay on the same worker, preserving the lock-free partitioned state.
+
+**SDP Parsing & Correlation**
+- **SDP Parser**: Extracts codec, clock rate (e.g., Opus 48kHz vs G.711 8kHz), and SSRC from the SIP message body.
+- **CallRegistry**: A thread-safe registry that correlates SSRC -> clock rate.
+- **Per-Stream Clock Rates**: The `RtpAnalyzer` now uses the correct clock rate for each stream, ensuring accurate jitter calculation (RFC 3550).
+
+**Usage:**
+```bash
+# Generate a pcap with SDP bodies
+python3 tools/gen_sdp_pcap.py sdp_sample.pcap
+
+# Run with SDP correlation
+./build/siprtp-probe --pcap sdp_sample.pcap
+
+# Run SDP golden test
+SIPRTP_BIN=build/siprtp-probe pytest tools/test_sdp_golden.py -q
+
