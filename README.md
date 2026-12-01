@@ -95,3 +95,29 @@ the same traffic. `tools/live_vs_pcap.sh` reproduces and isolates the delta;
 root cause under investigation (candidate: loopback egress+ingress taps vs
 ring frame re-read). Physical-NIC behavior expected to differ; tracked here
 until measured.
+
+### Phase 2.2: Multithreaded workers with partitioned state
+
+- **SPSC lock-free ring** per worker (Lamport queue, `alignas(64)` cursors, `posix_memalign` 64B-aligned slots)
+- **Flow-hash sticky routing**: 4-tuple (src/dst IP+port) -> worker index -> same call/stream stays on one worker
+- **Partitioned state**: each worker owns its `CallTracker` + `RtpAnalyzer` -> zero `shared_mutex` in hot path
+- **Graceful shutdown**: `close()` stops dispatcher, workers drain rings before exit (no packet loss)
+- **Backpressure**: ring full -> explicit drop counter (counted, not silent)
+- **CPU pinning**: optional `--pin` flag (Linux `pthread_setaffinity_np`)
+- **TSan CI job**: clang ThreadSanitizer validates lock-free correctness
+- **Benchmark**: `tools/benchmark_workers.sh <pcap>` compares 1/2/4/8 workers
+
+**Usage:**
+```bash
+# Single worker (legacy, shared_mutex):
+./build/siprtp-probe --pcap sample.pcap
+
+# Multi-worker (partitioned state, no shared_mutex):
+./build/siprtp-probe --pcap sample.pcap --workers 4
+
+# Live capture with 8 workers + CPU pinning:
+sudo ./build/siprtp-probe --interface eth0 --workers 8 --pin
+
+# Benchmark:
+tools/benchmark_workers.sh sample.pcap
+
