@@ -1,4 +1,5 @@
 #pragma once
+#include "siprtp/adaptive_jitter.hpp"
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -21,6 +22,8 @@ struct RtpStats {
     uint64_t duplicates{0};
     uint64_t lost{0};
     double jitter_ms{0.0};
+    double adaptive_alpha{0.0};  // current smoothing factor
+    double jitter_variance{0.0};
 };
 
 class RtpAnalyzer {
@@ -42,6 +45,7 @@ private:
         uint32_t last_ts{0};
         double jitter_units{0};
         uint32_t clock_hz{8000};
+        AdaptiveJitter adaptive_jitter;
         std::deque<uint32_t> recent;
         std::unordered_set<uint32_t> recent_set;
     };

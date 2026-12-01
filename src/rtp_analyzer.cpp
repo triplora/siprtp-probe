@@ -51,10 +51,14 @@ void RtpAnalyzer::on_packet(const RtpHeader& h, double arrival_s, uint32_t clock
     }
     ++s.unique;
 
-    // Jitter calculation using the stream's specific clock rate
+    // Adaptive jitter calculation
     const double d = (arrival_s - s.last_arrival) * s.clock_hz -
                      static_cast<int32_t>(h.timestamp - s.last_ts);
-    s.jitter_units += (std::fabs(d) - s.jitter_units) / 16.0;
+    const double current_jitter = std::fabs(d) / s.clock_hz * 1000.0;  // ms
+    s.adaptive_jitter.update(current_jitter);
+    
+    // Use adaptive alpha instead of fixed 1/16
+    s.jitter_units += (std::fabs(d) - s.jitter_units) * s.adaptive_jitter.alpha();
     s.last_arrival = arrival_s;
     s.last_ts = h.timestamp;
 }
@@ -68,6 +72,8 @@ std::unordered_map<uint32_t, RtpStats> RtpAnalyzer::snapshot() const {
         const uint64_t expected = uint64_t{s.max_ext} - s.base_ext + 1;
         st.lost = expected > s.unique ? expected - s.unique : 0;
         st.jitter_ms = s.jitter_units / s.clock_hz * 1000.0;
+        st.adaptive_alpha = s.adaptive_jitter.alpha();
+        st.jitter_variance = s.adaptive_jitter.variance();
         out.emplace(ssrc, st);
     }
     return out;

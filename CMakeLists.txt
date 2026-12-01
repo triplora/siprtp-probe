@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(siprtp_probe VERSION 0.3.0 LANGUAGES CXX)
+project(siprtp_probe VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,6 +46,7 @@ if(SIPRTP_BUILD_TESTS)
     add_executable(unit_tests
         tests/test_sip_parser.cpp
         tests/test_rtp_analyzer.cpp
+        tests/test_adaptive_jitter.cpp
         tests/test_live_capture.cpp
         tests/test_spsc_ring.cpp
         tests/test_worker_pool.cpp
