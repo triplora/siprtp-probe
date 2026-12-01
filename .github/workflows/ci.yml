@@ -1,0 +1,36 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r tools/requirements.txt
+      - run: pytest tools/test_golden.py -q
+        env: { SIPRTP_BIN: build/siprtp-probe }
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev clang
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DSIPRTP_SANITIZE=ON
+               -DCMAKE_CXX_COMPILER=clang++
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure
+
+  lint:
+    runs-on: ubuntu-latest
+    continue-on-error: true   # advisory until first cleanup pass
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev clang-tidy
+      - run: cmake -S . -B build -DSIPRTP_BUILD_TESTS=OFF
+      - run: clang-tidy -p build src/*.cpp --warnings-as-errors='bugprone-*'
