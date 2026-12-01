@@ -2,6 +2,7 @@
 #include "siprtp/call_tracker.hpp"
 #include "siprtp/packet_slot.hpp"
 #include "siprtp/rtp_analyzer.hpp"
+#include "siprtp/call_registry.hpp"
 #include <thread>
 #include "siprtp/spsc_ring.hpp"
 
@@ -43,10 +44,11 @@ public:
 
 private:
     struct Worker {
-        explicit Worker(uint32_t hz) : rtp(hz) {}
+        explicit Worker(uint32_t) {}
         SPSCRing<PacketSlot, 4096> ring;             // ~8 MiB per worker
         CallTracker calls;                           // partitioned state
         RtpAnalyzer rtp;
+        CallRegistry registry;
         std::thread thread;
         alignas(64) std::atomic<uint64_t> processed{0};
         alignas(64) std::atomic<uint64_t> dropped{0};

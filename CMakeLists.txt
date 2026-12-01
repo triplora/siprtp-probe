@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(siprtp_probe VERSION 0.2.0 LANGUAGES CXX)
+project(siprtp_probe VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,8 +11,10 @@ option(SIPRTP_BUILD_TESTS "Build unit tests" ON)
 
 add_library(siprtp_core
     src/sip_parser.cpp
+    src/sdp_parser.cpp
     src/rtp_analyzer.cpp
     src/call_tracker.cpp
+    src/call_registry.cpp
     src/metrics_server.cpp
     src/live_capture.cpp
     src/packet_decode.cpp
@@ -46,7 +48,8 @@ if(SIPRTP_BUILD_TESTS)
         tests/test_rtp_analyzer.cpp
         tests/test_live_capture.cpp
         tests/test_spsc_ring.cpp
-        tests/test_worker_pool.cpp)
+        tests/test_worker_pool.cpp
+        tests/test_sdp_parser.cpp)
     target_link_libraries(unit_tests PRIVATE siprtp_core Catch2::Catch2WithMain)
     add_test(NAME unit COMMAND unit_tests)
 

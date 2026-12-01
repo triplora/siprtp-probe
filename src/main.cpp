@@ -1,4 +1,5 @@
 #include "siprtp/call_tracker.hpp"
+#include "siprtp/call_registry.hpp"
 #include "siprtp/live_capture.hpp"
 #include "siprtp/metrics_server.hpp"
 #include "siprtp/packet_decode.hpp"
@@ -44,13 +45,14 @@ std::string escape(std::string_view s) {
 struct ProbeState {
     siprtp::CallTracker calls;
     siprtp::RtpAnalyzer rtp;
+    siprtp::CallRegistry registry;
     mutable std::shared_mutex mtx;
 };
 
 // Shared decode lives in siprtp_core (src/packet_decode.cpp).
 void process_packet(ProbeState& st, const uint8_t* p, size_t caplen, double ts) {
     std::unique_lock lock(st.mtx);
-    siprtp::decode_packet(p, caplen, ts, st.calls, st.rtp);
+    siprtp::decode_packet(p, caplen, ts, st.calls, st.rtp, st.registry);
 }
 
 std::string render_metrics(const ProbeState& st) {

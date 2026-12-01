@@ -37,11 +37,11 @@ void WorkerPool::run(std::size_t idx) {
     PacketSlot slot;
     while (true) {
         if (w.ring.try_pop(slot)) {
-            decode_packet(slot.data, slot.len, slot.timestamp_s, w.calls, w.rtp);
+            decode_packet(slot.data, slot.len, slot.timestamp_s, w.calls, w.rtp, w.registry);
             w.processed.fetch_add(1, std::memory_order_relaxed);
         } else if (!running_.load(std::memory_order_acquire)) {
             while (w.ring.try_pop(slot)) {             // drain before exit
-                decode_packet(slot.data, slot.len, slot.timestamp_s, w.calls, w.rtp);
+                decode_packet(slot.data, slot.len, slot.timestamp_s, w.calls, w.rtp, w.registry);
                 w.processed.fetch_add(1, std::memory_order_relaxed);
             }
             return;

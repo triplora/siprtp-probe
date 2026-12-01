@@ -5,9 +5,9 @@ namespace siprtp {
 
 std::optional<RtpHeader> parse_rtp(const uint8_t* d, size_t n) {
     if (n < 12) return std::nullopt;
-    if ((d[0] >> 6) != 2) return std::nullopt;          // RTP version 2
+    if ((d[0] >> 6) != 2) return std::nullopt;
     const uint8_t pt = static_cast<uint8_t>(d[1] & 0x7F);
-    if (pt >= 200 && pt <= 204) return std::nullopt;    // RTCP heuristic
+    if (pt >= 200 && pt <= 204) return std::nullopt;
     RtpHeader h;
     h.payload_type = pt;
     h.seq = static_cast<uint16_t>((d[2] << 8) | d[3]);
@@ -18,10 +18,11 @@ std::optional<RtpHeader> parse_rtp(const uint8_t* d, size_t n) {
     return h;
 }
 
-void RtpAnalyzer::on_packet(const RtpHeader& h, double arrival_s) {
+void RtpAnalyzer::on_packet(const RtpHeader& h, double arrival_s, uint32_t clock_hz) {
     auto& s = streams_[h.ssrc];
     if (!s.init) {
         s.init = true;
+        s.clock_hz = clock_hz;
         s.max_seq = h.seq;
         s.base_ext = h.seq;
         s.max_ext = h.seq;
@@ -29,20 +30,18 @@ void RtpAnalyzer::on_packet(const RtpHeader& h, double arrival_s) {
         s.last_ts = h.timestamp;
     }
 
-    // Extended sequence number (simplified RFC 3550 A.1)
     const uint16_t udelta = static_cast<uint16_t>(h.seq - s.max_seq);
     uint32_t ext;
-    if (udelta < 0x8000) {                 // forward (possibly with gap)
+    if (udelta < 0x8000) {
         if (h.seq < s.max_seq) s.cycles += 65536;
         s.max_seq = h.seq;
         ext = s.cycles + h.seq;
         if (ext > s.max_ext) s.max_ext = ext;
-    } else {                               // late / reordered
+    } else {
         ext = s.cycles + h.seq;
         if (s.cycles >= 65536 && h.seq > s.max_seq) ext -= 65536;
     }
 
-    // Duplicate window (last 256 extended seqs)
     if (s.recent_set.count(ext) != 0) { ++s.dupes; return; }
     s.recent.push_back(ext);
     s.recent_set.insert(ext);
@@ -52,8 +51,8 @@ void RtpAnalyzer::on_packet(const RtpHeader& h, double arrival_s) {
     }
     ++s.unique;
 
-    // RFC 3550 A.8 jitter (arrival clock converted to RTP units)
-    const double d = (arrival_s - s.last_arrival) * clock_hz_ -
+    // Jitter calculation using the stream's specific clock rate
+    const double d = (arrival_s - s.last_arrival) * s.clock_hz -
                      static_cast<int32_t>(h.timestamp - s.last_ts);
     s.jitter_units += (std::fabs(d) - s.jitter_units) / 16.0;
     s.last_arrival = arrival_s;
@@ -68,7 +67,7 @@ std::unordered_map<uint32_t, RtpStats> RtpAnalyzer::snapshot() const {
         st.duplicates = s.dupes;
         const uint64_t expected = uint64_t{s.max_ext} - s.base_ext + 1;
         st.lost = expected > s.unique ? expected - s.unique : 0;
-        st.jitter_ms = s.jitter_units / clock_hz_ * 1000.0;
+        st.jitter_ms = s.jitter_units / s.clock_hz * 1000.0;
         out.emplace(ssrc, st);
     }
     return out;
