@@ -1,6 +1,7 @@
 #include "siprtp/call_tracker.hpp"
 #include "siprtp/live_capture.hpp"
 #include "siprtp/metrics_server.hpp"
+#include "siprtp/packet_decode.hpp"
 #include "siprtp/rtp_analyzer.hpp"
 #include "siprtp/sip_parser.hpp"
 
@@ -46,28 +47,10 @@ struct ProbeState {
     mutable std::shared_mutex mtx;
 };
 
-// Shared decode for BOTH paths: pcap offline and AF_PACKET live.
+// Shared decode lives in siprtp_core (src/packet_decode.cpp).
 void process_packet(ProbeState& st, const uint8_t* p, size_t caplen, double ts) {
-    if (caplen < 14 + 20 + 8) return;
-    if (p[12] != 0x08 || p[13] != 0x00) return;          // Ethernet IPv4
-    const uint8_t* ip = p + 14;
-    const size_t ihl = static_cast<size_t>(ip[0] & 0x0F) * 4;
-    if (ihl < 20 || ip[9] != 17) return;                 // UDP only
-    if (caplen < 14 + ihl + 8) return;
-    const uint8_t* udp = ip + ihl;
-    const uint16_t sport = static_cast<uint16_t>((udp[0] << 8) | udp[1]);
-    const uint16_t dport = static_cast<uint16_t>((udp[2] << 8) | udp[3]);
-    const uint8_t* payload = udp + 8;
-    const size_t plen = caplen - (14 + ihl + 8);
-
     std::unique_lock lock(st.mtx);
-    if (dport == 5060 || sport == 5060) {
-        if (auto m = siprtp::parse_sip(
-                std::string_view(reinterpret_cast<const char*>(payload), plen)))
-            st.calls.on_message(*m, ts);
-    } else if (auto h = siprtp::parse_rtp(payload, plen)) {
-        st.rtp.on_packet(*h, ts);                        // heuristic: see README
-    }
+    siprtp::decode_packet(p, caplen, ts, st.calls, st.rtp);
 }
 
 std::string render_metrics(const ProbeState& st) {

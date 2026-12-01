@@ -15,6 +15,8 @@ add_library(siprtp_core
     src/call_tracker.cpp
     src/metrics_server.cpp
     src/live_capture.cpp
+    src/packet_decode.cpp
+    src/worker_pool.cpp
 )
 target_include_directories(siprtp_core PUBLIC include)
 target_compile_options(siprtp_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
@@ -43,7 +45,8 @@ if(SIPRTP_BUILD_TESTS)
         tests/test_sip_parser.cpp
         tests/test_rtp_analyzer.cpp
         tests/test_live_capture.cpp
-        tests/test_spsc_ring.cpp)
+        tests/test_spsc_ring.cpp
+        tests/test_worker_pool.cpp)
     target_link_libraries(unit_tests PRIVATE siprtp_core Catch2::Catch2WithMain)
     add_test(NAME unit COMMAND unit_tests)
 
