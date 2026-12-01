@@ -76,3 +76,22 @@ will be published here as the project evolves.
 ## License
 
 MIT
+
+## Phase 2 (in progress)
+
+- [x] 2.1a: AF_PACKET + PACKET_MMAP (TPACKET_V3) zero-copy ring wrapper
+- [x] 2.1b: live mode via `--interface`, shared `process_packet()` decode
+- [x] 2.1c: instrumented ring loop (blocks/frames/events on stderr) and
+      `tools/live_vs_pcap.sh` cross-check harness (live ring vs tcpdump pcap)
+- [ ] 2.2: multithreaded workers + SPSC lock-free rings
+- [ ] 2.3: SDP parsing for accurate RTP stream mapping (replaces port heuristic)
+- [ ] 2.4: per-codec clock rates + adaptive jitter buffer
+
+### Open question: loopback event duplication
+
+Live capture on `lo` reports ~2x events per wire packet (e.g. `received=99,
+duplicates=101` for a 100-packet replay) while the pcap path reports 1x for
+the same traffic. `tools/live_vs_pcap.sh` reproduces and isolates the delta;
+root cause under investigation (candidate: loopback egress+ingress taps vs
+ring frame re-read). Physical-NIC behavior expected to differ; tracked here
+until measured.

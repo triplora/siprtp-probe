@@ -42,6 +42,7 @@ private:
     size_t ring_size_{0};
     uint32_t block_size_{0};
     uint32_t block_count_{0};
+    uint32_t frame_size_{0};
     std::atomic<bool> running_{false};
 };
 

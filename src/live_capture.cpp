@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 
 namespace siprtp {
@@ -48,6 +49,7 @@ bool LiveCapture::open(const std::string& interface, uint32_t block_size,
     if (ring_ == MAP_FAILED) { ring_ = nullptr; ring_size_ = 0; return fail(); }
     block_size_ = block_size;
     block_count_ = block_count;
+    frame_size_ = frame_size;
 
     sockaddr_ll sll{};
     sll.sll_family = AF_PACKET;
@@ -72,7 +74,7 @@ uint64_t LiveCapture::run(const PacketHandler& handler, int timeout_ms) {
     const auto deadline = (timeout_ms >= 0)
         ? std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms)
         : std::chrono::steady_clock::time_point::max();
-    uint64_t count = 0;
+    uint64_t count = 0, blocks = 0, frames = 0;
     uint32_t block_idx = 0;
 
     while (running_) {
@@ -93,9 +95,10 @@ uint64_t LiveCapture::run(const PacketHandler& handler, int timeout_ms) {
             continue;
         }
 
+        const uint32_t num_pkts = pbd->hdr.bh1.num_pkts;   // snapshot once per block
         auto* hdr = reinterpret_cast<tpacket3_hdr*>(
             reinterpret_cast<uint8_t*>(pbd) + pbd->hdr.bh1.offset_to_first_pkt);
-        for (uint32_t i = 0; i < pbd->hdr.bh1.num_pkts && running_; ++i) {
+        for (uint32_t i = 0; i < num_pkts && running_; ++i) {
             if (hdr->tp_status & TP_STATUS_USER) {
                 CapturedPacket pkt;
                 pkt.data = reinterpret_cast<const uint8_t*>(hdr) + hdr->tp_mac;
@@ -105,13 +108,21 @@ uint64_t LiveCapture::run(const PacketHandler& handler, int timeout_ms) {
                 handler(pkt);
                 ++count;
             }
+            ++frames;
+            const uint32_t next = hdr->tp_next_offset;     // guard: never stall on 0
             hdr = reinterpret_cast<tpacket3_hdr*>(
-                reinterpret_cast<uint8_t*>(hdr) + hdr->tp_next_offset);
+                reinterpret_cast<uint8_t*>(hdr) + (next != 0 ? next : frame_size_));
         }
-        pbd->hdr.bh1.block_status = TP_STATUS_KERNEL;   // devolve o bloco ao kernel
+        pbd->hdr.bh1.block_status = TP_STATUS_KERNEL;      // devolve o bloco ao kernel
+        ++blocks;
         block_idx = (block_idx + 1) % block_count_;
     }
     running_ = false;
+    std::fprintf(stderr,
+                 "[live] blocks=%llu frames=%llu events=%llu\n",
+                 static_cast<unsigned long long>(blocks),
+                 static_cast<unsigned long long>(frames),
+                 static_cast<unsigned long long>(count));
     return count;
 }
 
