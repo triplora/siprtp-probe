@@ -1,11 +1,25 @@
 # siprtp-probe
 
-[![CI](https://github.com/triplora/siprtp-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/triplora/siprtp-probe/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+![CI](https://github.com/triplora/siprtp-probe/actions/workflows/ci.yml/badge.svg)
+![License](https://img.shields.io/badge/license-MIT-yellow)
+![C++](https://img.shields.io/badge/C%2B%2B-17-blue)
+![Platform](https://img.shields.io/badge/platform-Linux-lightgrey)
 
-**C++17 SIP/RTP analyzer for Linux** — live capture, lock-free multithreading, SDP-aware codec correlation, adaptive jitter buffer, PostgreSQL CDR persistence.
+**C++17 SIP/RTP probe for Linux** — zero-copy live capture, lock-free multithreaded workers, SDP-aware codec correlation, adaptive jitter buffer, PostgreSQL CDR persistence, and three UI layers (CLI / TUI / Grafana).
 
-> Built as a focused study project to deepen modern C++ and Linux network programming. Every phase is a git tag (v0.1.0 → v0.6.0), testable in isolation, with honest documentation of limitations.
+> A focused study project mapping the Cognyte backend stack: modern C++, Linux internals, low-latency networking, databases, Docker. Seven phases, each a git tag, each testable in isolation.
+
+![siprtp-probe TUI](docs/tui.png)
+
+## Why this project exists
+
+I wanted a single artifact that demonstrates, end to end, the exact concerns of investigative-analytics backends:
+
+- **Correctness under concurrency** — partitioned state, lock-free handoff, TSan-clean
+- **Forensic-grade metrics** — per-codec clock rates, adaptive jitter, idempotent CDRs
+- **Operational reality** — graceful degradation, backpressure counters, live-vs-pcap cross-checks
+
+Every design decision is documented in the README with the trade-off it bought.
 
 ## Architecture
 
