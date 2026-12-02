@@ -135,28 +135,42 @@ int main(int argc, char** argv) {
                 calls[i].created_at,
             });
         }
-        auto table = Table(data);
-        // Per-cell border => full grid. Decorate() is CUMULATIVE per cell,
-        // so bold/inverted wrap the existing border (no operator| needed).
-        table.SelectAll().Decorate(border);
-        table.SelectRow(0).Decorate(bold);
-        if (selected > 0 && selected <= (int)calls.size()) {
-            table.SelectRow(selected).Decorate(inverted);
+        // Manual grid: separator() renders a vertical line inside hbox,
+        // so we get crisp single-line column dividers (no per-cell double border).
+        const int widths[5] = {4, 20, 10, 10, 10};
+        auto make_row = [&](const std::vector<std::string>& cols, bool hdr) {
+            Elements cells;
+            for (int i = 0; i < (int)cols.size(); ++i) {
+                if (i) cells.push_back(separator());
+                Element e = text(cols[i]) | size(WIDTH, EQUAL, widths[i]);
+                if (hdr) e = std::move(e) | bold;
+                cells.push_back(std::move(e));
+            }
+            return hbox(std::move(cells));
+        };
+        Elements rows;
+        rows.push_back(make_row(data[0], true));
+        for (size_t r = 1; r < data.size(); ++r) {
+            rows.push_back(separator());
+            Element row = make_row(data[r], false);
+            if ((int)r == selected) row = std::move(row) | inverted;
+            rows.push_back(std::move(row));
         }
-        return table.Render();
+        return vbox(std::move(rows)) | border;
     };
 
     Element footer = text(" ↑↓ navigate │ q quit │ r refresh ") | center | dim;
 
     auto renderer = Renderer([&]() -> Element {
-        return vbox({
-            header(),
-            separator(),
-            text(" LIVE CALLS (last " + std::to_string(calls.size()) + ") ") | bold,
-            build_table() | yflex,
-            separator(),
-            footer,
-        });
+        Elements elems;
+        elems.push_back(header());
+        elems.push_back(separator());
+        elems.push_back(text(" LIVE CALLS (last " + std::to_string(calls.size()) + ") ") | bold);
+        elems.push_back(build_table());
+        elems.push_back(filler());
+        elems.push_back(separator());
+        elems.push_back(footer);
+        return vbox(std::move(elems));
     });
 
     auto event_handler = CatchEvent(renderer, [&](Event e) {
